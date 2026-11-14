@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Bells -->
+    <path
+        android:strokeColor="#FFC800"
+        android:strokeWidth="5.5"
+        android:strokeLineCap="round"
+        android:pathData="
+            M32,42 L41,35
+            M67,35 L76,42" />
+
+    <!-- Clock face -->
+    <path
+        android:strokeColor="#FFC800"
+        android:strokeWidth="5"
+        android:pathData="M54,39 A19,19 0 1,0 54,77 A19,19 0 1,0 54,39 Z" />
+
+    <!-- Hands -->
+    <path
+        android:strokeColor="#FFC800"
+        android:strokeWidth="4"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M54,47 L54,58 L62,63" />
+
+</vector>

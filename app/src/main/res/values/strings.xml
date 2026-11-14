@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Calendar Alarm</string>
+
+    <!-- Main screen -->
+    <string name="next_alarm_header">Next alarm</string>
+    <string name="no_alarm">No alarm set</string>
+    <string name="last_checked">Last checked %1$s</string>
+    <string name="calendar_header">Calendar</string>
+    <string name="no_calendar_chosen">No calendar chosen</string>
+    <string name="calendar_not_found">%1$s — not found on this phone. Check that it is set to sync.</string>
+    <string name="choose_calendar">Choose calendar</string>
+    <string name="choose_calendar_title">Events in this calendar become alarms</string>
+    <string name="no_calendars_found">No calendars found on this phone.</string>
+    <string name="calendar_entry">%1$s (%2$s)</string>
+    <string name="permissions_header">Permissions</string>
+    <string name="permissions_ok">All set.</string>
+    <string name="perm_calendar">Read your calendar</string>
+    <string name="perm_notifications">Show notifications</string>
+    <string name="perm_exact">Schedule exact alarms</string>
+    <string name="perm_full_screen">Show the alarm over the lock screen</string>
+    <string name="allow">Allow</string>
+    <string name="upcoming_header">Upcoming alarms (next 14 days)</string>
+    <string name="no_upcoming">No timed events in this calendar in the next 14 days.</string>
+    <string name="upcoming_line">%1$s — %2$s</string>
+    <string name="upcoming_more">…and %1$d more</string>
+    <string name="test_alarm">Test alarm in 10 seconds</string>
+    <string name="test_alarm_label">Test alarm</string>
+    <string name="test_alarm_scheduled">Test alarm in 10 seconds. Lock the screen to see the full alarm.</string>
+    <string name="sync_now">Check calendar now</string>
+    <string name="untitled_event">(untitled)</string>
+
+    <!-- Alarm -->
+    <string name="alarm_default_label">Alarm</string>
+    <string name="snooze">Snooze 10 min</string>
+    <string name="dismiss">Dismiss</string>
+    <string name="channel_alarm">Alarms</string>
+    <string name="channel_alarm_description">The ringing alarm</string>
+    <string name="channel_missed">Missed alarms</string>
+    <string name="missed_alarm_title">Missed alarm</string>
+    <string name="missed_alarm_text">%1$s at %2$s</string>
+</resources>
