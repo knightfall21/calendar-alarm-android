@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The app's accent: blue, in place of the Material library's default purple.
+         These are the light-theme shades; values-night/colors.xml has the dark-theme ones. -->
+    <color name="theme_primary">#1565C0</color>
+    <color name="theme_primary_variant">#0D47A1</color>
+    <color name="theme_on_primary">#FFFFFF</color>
+    <color name="theme_status_bar">#0D47A1</color>
+
+    <!-- The ringing-alarm screen is always dark, whatever the system setting. -->
+    <color name="ringing_primary">#90CAF9</color>
+    <color name="ringing_primary_variant">#1565C0</color>
+    <color name="ringing_on_primary">#000000</color>
+</resources>

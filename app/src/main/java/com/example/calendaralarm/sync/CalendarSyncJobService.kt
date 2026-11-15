@@ -8,6 +8,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.provider.CalendarContract
 import android.util.Log
+import androidx.core.os.UserManagerCompat
 import com.example.calendaralarm.alarm.AlarmScheduler
 
 /**
@@ -52,6 +53,9 @@ class CalendarSyncJobService : JobService() {
 
         /** Makes sure both background triggers are registered. Cheap; call it freely. */
         fun ensureScheduled(context: Context) {
+            // These jobs watch and read the calendar, which is out of reach between a restart and
+            // the first unlock. The boot-completed broadcast after that unlock registers them.
+            if (!UserManagerCompat.isUserUnlocked(context)) return
             val scheduler = context.getSystemService(JobScheduler::class.java) ?: return
             if (scheduler.getPendingJob(JOB_CHANGE_A) == null &&
                 scheduler.getPendingJob(JOB_CHANGE_B) == null

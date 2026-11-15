@@ -1,9 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.CalendarAlarm" parent="Theme.MaterialComponents.DayNight.NoActionBar" />
+    <style name="Theme.CalendarAlarm" parent="Theme.MaterialComponents.DayNight.NoActionBar">
+        <!-- Buttons, dialog actions and the status bar take their colour from these. -->
+        <item name="colorPrimary">@color/theme_primary</item>
+        <item name="colorPrimaryVariant">@color/theme_primary_variant</item>
+        <item name="colorPrimaryDark">@color/theme_status_bar</item>
+        <item name="colorOnPrimary">@color/theme_on_primary</item>
+    </style>
 
     <!-- Always-dark full-screen theme for the ringing alarm. -->
     <style name="Theme.CalendarAlarm.Alarm" parent="Theme.MaterialComponents.NoActionBar">
+        <item name="colorPrimary">@color/ringing_primary</item>
+        <item name="colorPrimaryVariant">@color/ringing_primary_variant</item>
+        <item name="colorOnPrimary">@color/ringing_on_primary</item>
         <item name="android:windowBackground">@android:color/black</item>
         <item name="android:statusBarColor">@android:color/black</item>
         <item name="android:navigationBarColor">@android:color/black</item>

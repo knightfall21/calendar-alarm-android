@@ -2,13 +2,23 @@ package com.example.calendaralarm.data
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.util.Log
+import androidx.core.os.UserManagerCompat
 import com.example.calendaralarm.alarm.PlannedAlarm
+import com.example.calendaralarm.alarm.PlannedAlarmCodec
 
-/** Small persistent state: which calendar drives the alarms, what is armed, and any snooze. */
+/**
+ * Small persistent state: which calendar drives the alarms, what is armed, the alarms planned
+ * after it, and any snooze.
+ *
+ * Kept in device-protected storage, which is readable straight after a restart, before the phone
+ * has been unlocked for the first time. That is when the alarm has to be re-armed, and the
+ * calendar itself cannot be read yet. The trade-off: alarm times and labels (event titles) sit in
+ * storage that is not locked behind the screen lock, as the stock Clock's alarms do.
+ */
 class Prefs(context: Context) {
 
-    private val sp: SharedPreferences =
-        context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+    private val sp: SharedPreferences = open(context.applicationContext)
 
     var calendarId: Long
         get() = sp.getLong(KEY_CALENDAR_ID, NO_CALENDAR)
@@ -27,6 +37,16 @@ class Prefs(context: Context) {
         get() = readAlarm(PREFIX_ARMED)
         set(value) {
             writeAlarm(PREFIX_ARMED, value)
+        }
+
+    /**
+     * Every alarm planned at the last calendar read, in ring order. This is what the app works
+     * from while the calendar cannot be read: between a restart and the first unlock.
+     */
+    var upcoming: List<PlannedAlarm>
+        get() = PlannedAlarmCodec.decode(sp.getString(KEY_UPCOMING, null))
+        set(value) {
+            sp.edit().putString(KEY_UPCOMING, PlannedAlarmCodec.encode(value)).apply()
         }
 
     /** A snooze (or the test alarm) waiting to ring. Survives reboots. */
@@ -69,14 +89,36 @@ class Prefs(context: Context) {
     companion object {
         const val NO_CALENDAR = -1L
 
+        private const val TAG = "Prefs"
         private const val FILE = "calendar_alarm"
         private const val KEY_CALENDAR_ID = "calendar_id"
         private const val KEY_CALENDAR_NAME = "calendar_name"
         private const val KEY_LAST_SYNC = "last_sync_at"
+        private const val KEY_UPCOMING = "upcoming"
         private const val PREFIX_ARMED = "armed_"
         private const val PREFIX_SNOOZE = "snooze_"
         private const val SUFFIX_AT = "at"
         private const val SUFFIX_LABEL = "label"
         private const val SUFFIX_SNOOZE = "is_snooze"
+
+        @Volatile
+        private var movedFromCredentialStorage = false
+
+        private fun open(app: Context): SharedPreferences {
+            val deviceProtected = app.createDeviceProtectedStorageContext()
+            // Earlier versions kept this file in credential-protected storage. Move it across
+            // once; that storage can only be reached after the first unlock.
+            if (!movedFromCredentialStorage && UserManagerCompat.isUserUnlocked(app)) {
+                synchronized(this) {
+                    if (!movedFromCredentialStorage) {
+                        if (!deviceProtected.moveSharedPreferencesFrom(app, FILE)) {
+                            Log.w(TAG, "Could not move settings to device-protected storage")
+                        }
+                        movedFromCredentialStorage = true
+                    }
+                }
+            }
+            return deviceProtected.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+        }
     }
 }

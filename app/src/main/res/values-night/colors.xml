@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Dark-theme shades of the accent blue: lighter, so it reads on a dark background. -->
+    <color name="theme_primary">#90CAF9</color>
+    <color name="theme_primary_variant">#1565C0</color>
+    <color name="theme_on_primary">#000000</color>
+    <color name="theme_status_bar">#000000</color>
+</resources>

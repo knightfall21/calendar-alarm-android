@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.util.Log
+import androidx.core.os.UserManagerCompat
 import com.example.calendaralarm.MainActivity
 import com.example.calendaralarm.R
 import com.example.calendaralarm.data.CalendarRepository
@@ -15,6 +16,10 @@ import com.example.calendaralarm.data.Prefs
  * Keeps exactly one system alarm armed: the next event in the chosen calendar, or a pending
  * snooze if that comes sooner. Every sync recomputes it from scratch and replaces whatever was
  * armed, so moved and deleted events need no special handling.
+ *
+ * Each calendar read also saves the alarms that follow. After a restart the calendar cannot be
+ * read until the phone is unlocked for the first time; until then the alarm is armed from that
+ * saved plan, so alarms still ring on a phone that restarted overnight and was never unlocked.
  */
 object AlarmScheduler {
 
@@ -23,6 +28,9 @@ object AlarmScheduler {
     const val LOOKAHEAD_MS = 14L * 24 * 60 * 60 * 1000
     const val SNOOZE_MS = 10L * 60 * 1000
     const val TEST_DELAY_MS = 10_000L
+
+    /** How many upcoming alarms the saved plan holds. */
+    private const val MAX_PLANNED = 50
 
     private const val REQUEST_FIRE = 1001
     private const val REQUEST_SHOW = 1002
@@ -38,20 +46,33 @@ object AlarmScheduler {
         val snooze = storedSnooze?.takeIf { it.triggerAtMillis > now }
         if (storedSnooze != null && snooze == null) prefs.snooze = null
 
-        val eventAlarm = try {
-            NextAlarmPicker.nextEventAlarm(
-                loadInstances(app, prefs, now), now, app.getString(R.string.untitled_event)
-            )
-        } catch (e: Exception) {
-            // A failed read must never silently drop an alarm that is already armed.
-            Log.w(TAG, "Calendar read failed; keeping the previously armed event alarm", e)
-            prefs.armed?.takeIf { !it.isSnooze }
+        // The calendar is out of reach between a restart and the first unlock. Until then, work
+        // from the plan saved at the last read.
+        val calendarReadable = UserManagerCompat.isUserUnlocked(app)
+        val eventAlarm = if (!calendarReadable) {
+            Log.i(TAG, "Phone not unlocked since restart; arming from the saved plan")
+            NextAlarmPicker.nextPlanned(prefs.upcoming, now)
+        } else {
+            try {
+                val planned = NextAlarmPicker.plannedAlarms(
+                    loadInstances(app, prefs, now),
+                    now,
+                    app.getString(R.string.untitled_event),
+                    MAX_PLANNED,
+                )
+                prefs.upcoming = planned
+                planned.firstOrNull()
+            } catch (e: Exception) {
+                // A failed read must never silently drop alarms that are already planned.
+                Log.w(TAG, "Calendar read failed; keeping the previously saved plan", e)
+                NextAlarmPicker.nextPlanned(prefs.upcoming, now)
+            }
         }
 
         val next = NextAlarmPicker.earliest(eventAlarm, snooze, now)
         arm(app, next)
         prefs.armed = next
-        prefs.lastSyncAt = now
+        if (calendarReadable) prefs.lastSyncAt = now
         return next
     }
 

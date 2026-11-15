@@ -33,21 +33,40 @@ object NextAlarmPicker {
             .filter { !it.allDay && !it.cancelled && !it.declined && it.beginMillis > nowMillis }
             .sortedBy { it.beginMillis }
 
+    /**
+     * Every upcoming alarm in the order it will ring, at most [limit] of them. Events starting
+     * in the same minute are merged into one alarm that lists each title once.
+     */
+    fun plannedAlarms(
+        instances: List<EventInstance>,
+        nowMillis: Long,
+        untitled: String = DEFAULT_UNTITLED,
+        limit: Int = Int.MAX_VALUE,
+    ): List<PlannedAlarm> =
+        eligible(instances, nowMillis)
+            .groupBy { it.beginMillis / MINUTE_MS } // keeps ring order: the input is sorted
+            .values
+            .take(limit)
+            .map { sameMinute ->
+                val titles = sameMinute.map { it.title.trim().ifEmpty { untitled } }.distinct()
+                PlannedAlarm(sameMinute.first().beginMillis, titles.joinToString(LABEL_SEPARATOR))
+            }
+
     /** The earliest eligible event; events starting in the same minute are merged into one alarm. */
     fun nextEventAlarm(
         instances: List<EventInstance>,
         nowMillis: Long,
         untitled: String = DEFAULT_UNTITLED,
-    ): PlannedAlarm? {
-        val upcoming = eligible(instances, nowMillis)
-        val first = upcoming.firstOrNull() ?: return null
-        val minute = first.beginMillis / MINUTE_MS
-        val titles = upcoming
-            .takeWhile { it.beginMillis / MINUTE_MS == minute }
-            .map { it.title.trim().ifEmpty { untitled } }
-            .distinct()
-        return PlannedAlarm(first.beginMillis, titles.joinToString(LABEL_SEPARATOR))
-    }
+    ): PlannedAlarm? = plannedAlarms(instances, nowMillis, untitled, limit = 1).firstOrNull()
+
+    /**
+     * The next alarm of a plan saved earlier, skipping any whose time has passed. Used while the
+     * calendar itself cannot be read.
+     */
+    fun nextPlanned(planned: List<PlannedAlarm>, nowMillis: Long): PlannedAlarm? =
+        planned
+            .filter { it.triggerAtMillis > nowMillis }
+            .minByOrNull { it.triggerAtMillis }
 
     /** Whichever of the event alarm and the pending snooze comes first; past ones are ignored. */
     fun earliest(eventAlarm: PlannedAlarm?, snooze: PlannedAlarm?, nowMillis: Long): PlannedAlarm? =

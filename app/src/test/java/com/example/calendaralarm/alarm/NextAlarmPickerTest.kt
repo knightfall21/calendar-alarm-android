@@ -115,4 +115,93 @@ class NextAlarmPickerTest {
         )
         assertEquals(listOf(4L, 1L), eligible.map { it.eventId })
     }
+
+    // ---- The saved plan: what the app works from while the calendar cannot be read ----------
+
+    @Test
+    fun plannedAlarmsAreInRingOrderWithSameMinuteMerged() {
+        val planned = NextAlarmPicker.plannedAlarms(
+            listOf(
+                event(1, 90),
+                event(2, 30, "Wake up"),
+                event(3, 30, "Take pills"),
+                event(4, 60),
+                event(5, -5),
+                event(6, 45, allDay = true),
+            ),
+            now,
+        )
+        assertEquals(
+            listOf(
+                PlannedAlarm(now + 30 * minute, "Wake up · Take pills"),
+                PlannedAlarm(now + 60 * minute, "Event 4"),
+                PlannedAlarm(now + 90 * minute, "Event 1"),
+            ),
+            planned,
+        )
+    }
+
+    @Test
+    fun plannedAlarmsStopAtTheLimit() {
+        val planned = NextAlarmPicker.plannedAlarms(
+            listOf(event(1, 30), event(2, 10), event(3, 20)), now, limit = 2
+        )
+        assertEquals(listOf(now + 10 * minute, now + 20 * minute), planned.map { it.triggerAtMillis })
+    }
+
+    @Test
+    fun firstPlannedAlarmIsTheNextEventAlarm() {
+        val events = listOf(event(1, 90), event(2, 30), event(3, 30, "Other"))
+        assertEquals(
+            NextAlarmPicker.nextEventAlarm(events, now),
+            NextAlarmPicker.plannedAlarms(events, now).first(),
+        )
+    }
+
+    @Test
+    fun noEligibleEvents_emptyPlan() {
+        assertEquals(
+            emptyList<PlannedAlarm>(),
+            NextAlarmPicker.plannedAlarms(listOf(event(1, -10), event(2, 5, allDay = true)), now),
+        )
+    }
+
+    @Test
+    fun nextPlannedSkipsAlarmsWhoseTimeHasPassed() {
+        val plan = listOf(
+            PlannedAlarm(now - 10 * minute, "Missed while the phone was off"),
+            PlannedAlarm(now, "Due exactly now"),
+            PlannedAlarm(now + 5 * minute, "Next"),
+            PlannedAlarm(now + 50 * minute, "Later"),
+        )
+        assertEquals(PlannedAlarm(now + 5 * minute, "Next"), NextAlarmPicker.nextPlanned(plan, now))
+    }
+
+    @Test
+    fun nextPlannedIsNullWhenThePlanIsEmptyOrUsedUp() {
+        assertNull(NextAlarmPicker.nextPlanned(emptyList(), now))
+        assertNull(NextAlarmPicker.nextPlanned(listOf(PlannedAlarm(now - minute, "Old")), now))
+    }
+
+    @Test
+    fun savedPlanRingsEachAlarmInTurn() {
+        // Two alarms while the phone stays locked after a restart: once the first has rung, the
+        // second must be next, without a fresh calendar read.
+        val plan = NextAlarmPicker.plannedAlarms(
+            listOf(event(1, 10, "Wake up"), event(2, 25, "Church")), now
+        )
+        assertEquals("Wake up", NextAlarmPicker.nextPlanned(plan, now)?.label)
+        assertEquals("Church", NextAlarmPicker.nextPlanned(plan, now + 10 * minute)?.label)
+        assertNull(NextAlarmPicker.nextPlanned(plan, now + 25 * minute))
+    }
+
+    @Test
+    fun snoozeStillWinsOverTheSavedPlanWhenSooner() {
+        val plan = listOf(PlannedAlarm(now + 30 * minute, "Church"))
+        val snooze = PlannedAlarm(now + 10 * minute, "Wake up", isSnooze = true)
+        assertEquals(
+            snooze,
+            NextAlarmPicker.earliest(NextAlarmPicker.nextPlanned(plan, now), snooze, now),
+        )
+    }
 }

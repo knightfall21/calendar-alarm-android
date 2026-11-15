@@ -19,9 +19,15 @@ Doze, and shown as the alarm icon in the status bar.
 A sync runs when:
 
 - the phone's calendar data changes (a `JobScheduler` content-trigger job),
-- the phone boots, the app is updated, or the clock or time zone changes,
+- the phone restarts, the app is updated, or the clock or time zone changes,
 - every 6 hours, as a safety net,
 - the app is opened, and after each alarm rings, is dismissed, or is snoozed.
+
+Each sync also saves the alarms that follow the next one (up to 50). After a restart, Android
+keeps the calendar locked away until the phone is unlocked for the first time, so the app
+re-arms straight away from that saved plan instead, and does a full calendar read once the phone
+is unlocked. A phone that restarts overnight and stays locked still rings in the morning, and
+keeps ringing each planned alarm in turn.
 
 Which events count:
 
@@ -63,7 +69,11 @@ checked in. Min SDK 26, target/compile SDK 35.
 - A change made on another device only takes effect once Google Calendar has synced it to the
   phone, usually within seconds to a few minutes, but longer with no connection or with battery
   saver restricting sync.
-- After a reboot, alarms are re-armed once the phone has been unlocked for the first time.
+- Between a restart and the first unlock, alarms come from the plan saved at the last sync.
+  Calendar changes that had not reached the app by then take effect after the unlock.
+- To make that possible, the times and titles of the upcoming alarms are kept in Android's
+  device-protected storage, which is readable before the screen lock is entered, as the stock
+  Clock's alarms are. Nothing else from the calendar is stored.
 - An event that starts while the phone is switched off is skipped, not rung late.
 - Some phone makers (Xiaomi, Huawei, some Samsung settings) force-stop apps in the background,
   which also cancels their alarms. If alarms go missing, exempt the app from the maker's battery
@@ -78,13 +88,15 @@ app/src/main/java/com/example/calendaralarm/
   MainActivity.kt                  Permissions, calendar picker, next alarm, upcoming list
   CalendarAlarmApp.kt              Notification channels, background job registration
   data/CalendarRepository.kt       Reads calendars and event occurrences
-  data/Prefs.kt                    Chosen calendar, armed alarm, pending snooze
+  data/Prefs.kt                    Chosen calendar, armed alarm, saved plan, pending snooze
   alarm/NextAlarmPicker.kt         The rules: events + snooze -> next alarm (unit-tested)
+  alarm/PlannedAlarmCodec.kt       Text form of the saved plan (unit-tested)
   alarm/AlarmScheduler.kt          syncNow(): read, pick, arm with setAlarmClock()
   alarm/AlarmReceiver.kt           Alarm fires -> start AlarmService
   alarm/AlarmService.kt            Sound, vibration, notification, snooze/dismiss, timeout
   alarm/AlarmActivity.kt           Lock-screen alarm UI
   sync/CalendarSyncJobService.kt   Calendar-change and periodic background sync
-  sync/SystemEventReceiver.kt      Re-arm after boot, update, clock or time-zone change
+  sync/SystemEventReceiver.kt      Re-arm after restart, update, clock or time-zone change
 app/src/test/.../NextAlarmPickerTest.kt
+app/src/test/.../PlannedAlarmCodecTest.kt
 ```
