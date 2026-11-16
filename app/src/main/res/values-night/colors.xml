@@ -5,4 +5,13 @@
     <color name="theme_primary_variant">#1565C0</color>
     <color name="theme_on_primary">#000000</color>
     <color name="theme_status_bar">#000000</color>
+
+    <!-- Alarm cards, dark theme. -->
+    <color name="alarm_card_bg">#2A2A2A</color>
+    <color name="alarm_primary_text">#E4E4E4</color>
+    <color name="alarm_secondary_text">#C4C4C8</color>
+    <color name="day_on_bg">#C9CCE3</color>
+    <color name="day_on_text">#1B1B1F</color>
+    <color name="day_off_stroke">#6B6B70</color>
+    <color name="day_off_text">#A0A0A6</color>
 </resources>

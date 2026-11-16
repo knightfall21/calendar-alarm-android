@@ -11,4 +11,13 @@
     <color name="ringing_primary">#90CAF9</color>
     <color name="ringing_primary_variant">#1565C0</color>
     <color name="ringing_on_primary">#000000</color>
+
+    <!-- Alarm cards, light theme. Dark-theme values are in values-night/colors.xml. -->
+    <color name="alarm_card_bg">#EEF0F6</color>
+    <color name="alarm_primary_text">#1B1B1F</color>
+    <color name="alarm_secondary_text">#45464F</color>
+    <color name="day_on_bg">#C9CEEA</color>
+    <color name="day_on_text">#1B1B1F</color>
+    <color name="day_off_stroke">#9A9CA6</color>
+    <color name="day_off_text">#5F616B</color>
 </resources>

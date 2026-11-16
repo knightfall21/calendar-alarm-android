@@ -37,6 +37,13 @@ Which events count:
 - events starting in the same minute ring once and show both titles,
 - only the next 14 days are considered.
 
+The main screen lists the alarms as cards: label, time, and a row of day circles (S M T W T
+F S). A weekly or daily repeating event appears once, with its repeat days filled in and
+summarised as "Monday", "Weekdays", "Every day" and so on. A one-time event shows "Today",
+"Tomorrow" or its date, with no days filled in. Monthly and yearly events are shown as one-time
+cards for each occurrence in the next 14 days. The cards only display alarms; to change an
+alarm, edit the event in the calendar.
+
 When an alarm fires it plays your default alarm sound on the alarm volume, vibrates, and shows a
 full-screen alarm over the lock screen with **Snooze** (10 minutes) and **Dismiss**. An
 unanswered alarm stops after 10 minutes and leaves a "Missed alarm" notification.
@@ -85,12 +92,14 @@ checked in. Min SDK 26, target/compile SDK 35.
 
 ```
 app/src/main/java/com/example/calendaralarm/
-  MainActivity.kt                  Permissions, calendar picker, next alarm, upcoming list
+  MainActivity.kt                  Permissions, calendar picker, next alarm, alarm cards
   CalendarAlarmApp.kt              Notification channels, background job registration
   data/CalendarRepository.kt       Reads calendars and event occurrences
   data/Prefs.kt                    Chosen calendar, armed alarm, saved plan, pending snooze
   alarm/NextAlarmPicker.kt         The rules: events + snooze -> next alarm (unit-tested)
   alarm/PlannedAlarmCodec.kt       Text form of the saved plan (unit-tested)
+  alarm/AlarmCards.kt              Groups events into list cards; weekly repeats once (unit-tested)
+  ui/AlarmCardViews.kt             Draws a card: label, time, days line, day circles
   alarm/AlarmScheduler.kt          syncNow(): read, pick, arm with setAlarmClock()
   alarm/AlarmReceiver.kt           Alarm fires -> start AlarmService
   alarm/AlarmService.kt            Sound, vibration, notification, snooze/dismiss, timeout
@@ -99,4 +108,5 @@ app/src/main/java/com/example/calendaralarm/
   sync/SystemEventReceiver.kt      Re-arm after restart, update, clock or time-zone change
 app/src/test/.../NextAlarmPickerTest.kt
 app/src/test/.../PlannedAlarmCodecTest.kt
+app/src/test/.../AlarmCardsTest.kt
 ```

@@ -64,6 +64,7 @@ class CalendarRepository(context: Context) {
             CalendarContract.Instances.ALL_DAY,
             CalendarContract.Instances.STATUS,
             CalendarContract.Instances.SELF_ATTENDEE_STATUS,
+            CalendarContract.Instances.RRULE,
         )
         val cursor = app.contentResolver.query(
             uri,
@@ -83,6 +84,7 @@ class CalendarRepository(context: Context) {
                     allDay = c.getInt(3) != 0,
                     cancelled = c.getInt(4) == CalendarContract.Events.STATUS_CANCELED,
                     declined = c.getInt(5) == CalendarContract.Attendees.ATTENDEE_STATUS_DECLINED,
+                    rrule = c.getString(6)?.takeIf { it.isNotBlank() },
                 )
             }
         }

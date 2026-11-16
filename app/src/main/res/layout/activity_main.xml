@@ -186,13 +186,19 @@
             android:textAppearance="?attr/textAppearanceOverline" />
 
         <TextView
-            android:id="@+id/upcoming"
+            android:id="@+id/noAlarms"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
-            android:lineSpacingMultiplier="1.3"
             android:text="@string/no_upcoming"
             android:textAppearance="?attr/textAppearanceBody2" />
+
+        <!-- One card per alarm (item_alarm.xml); a weekly repeating event is a single card -->
+        <LinearLayout
+            android:id="@+id/alarmList"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical" />
 
         <!-- Actions -->
         <Button

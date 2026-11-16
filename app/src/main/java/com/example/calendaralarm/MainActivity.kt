@@ -23,16 +23,18 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.example.calendaralarm.alarm.AlarmActivity
+import com.example.calendaralarm.alarm.AlarmCard
+import com.example.calendaralarm.alarm.AlarmCards
 import com.example.calendaralarm.alarm.AlarmScheduler
 import com.example.calendaralarm.alarm.AlarmService
-import com.example.calendaralarm.alarm.EventInstance
-import com.example.calendaralarm.alarm.NextAlarmPicker
 import com.example.calendaralarm.alarm.PlannedAlarm
 import com.example.calendaralarm.data.CalendarInfo
 import com.example.calendaralarm.data.CalendarRepository
 import com.example.calendaralarm.data.Prefs
 import com.example.calendaralarm.databinding.ActivityMainBinding
+import com.example.calendaralarm.ui.AlarmCardViews
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import java.time.ZoneId
 import java.util.Date
 import java.util.concurrent.Executors
 
@@ -41,7 +43,7 @@ class MainActivity : AppCompatActivity() {
 
     private data class State(
         val next: PlannedAlarm?,
-        val upcoming: List<EventInstance>,
+        val alarms: List<AlarmCard>,
         val calendarMissing: Boolean,
         val lastSyncAt: Long,
     )
@@ -162,19 +164,23 @@ class MainActivity : AppCompatActivity() {
         val next = AlarmScheduler.syncNow(this)
         val now = System.currentTimeMillis()
         val calendarId = prefs.calendarId
-        var upcoming = emptyList<EventInstance>()
+        var alarms = emptyList<AlarmCard>()
         var calendarMissing = false
         if (calendarId != Prefs.NO_CALENDAR && repo.hasPermission()) {
             try {
                 calendarMissing = repo.listCalendars().none { it.id == calendarId }
-                upcoming = NextAlarmPicker.eligible(
-                    repo.instances(calendarId, now, now + AlarmScheduler.LOOKAHEAD_MS), now
+                // 14 days covers every weekday at least twice, so weekly repeat days are all seen.
+                alarms = AlarmCards.build(
+                    repo.instances(calendarId, now, now + AlarmScheduler.LOOKAHEAD_MS),
+                    now,
+                    ZoneId.systemDefault(),
+                    getString(R.string.untitled_event),
                 )
             } catch (e: Exception) {
                 Log.w(TAG, "Could not read the calendar", e)
             }
         }
-        return State(next, upcoming, calendarMissing, prefs.lastSyncAt)
+        return State(next, alarms, calendarMissing, prefs.lastSyncAt)
     }
 
     private fun render(state: State) {
@@ -211,18 +217,10 @@ class MainActivity : AppCompatActivity() {
         binding.permissionsOk.visibility =
             visibleIf(calendarOk && notificationsOk && exactOk && fullScreenOk)
 
-        binding.upcoming.text = if (state.upcoming.isEmpty()) {
-            getString(R.string.no_upcoming)
-        } else {
-            buildString {
-                state.upcoming.take(MAX_UPCOMING_SHOWN).forEach { event ->
-                    val title = event.title.trim().ifEmpty { getString(R.string.untitled_event) }
-                    append(getString(R.string.upcoming_line, formatWhen(event.beginMillis), title))
-                    append('\n')
-                }
-                val hidden = state.upcoming.size - MAX_UPCOMING_SHOWN
-                if (hidden > 0) append(getString(R.string.upcoming_more, hidden))
-            }.trimEnd()
+        binding.noAlarms.visibility = visibleIf(state.alarms.isEmpty())
+        binding.alarmList.removeAllViews()
+        for (card in state.alarms) {
+            binding.alarmList.addView(AlarmCardViews.create(layoutInflater, binding.alarmList, card))
         }
     }
 
@@ -347,6 +345,5 @@ class MainActivity : AppCompatActivity() {
 
     private companion object {
         const val TAG = "MainActivity"
-        const val MAX_UPCOMING_SHOWN = 20
     }
 }

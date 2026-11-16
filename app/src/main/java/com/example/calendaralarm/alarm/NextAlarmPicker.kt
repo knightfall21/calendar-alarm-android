@@ -8,6 +8,8 @@ data class EventInstance(
     val allDay: Boolean = false,
     val cancelled: Boolean = false,
     val declined: Boolean = false,
+    /** The event's recurrence rule (RFC 5545 RRULE), or null for a one-time event. */
+    val rrule: String? = null,
 )
 
 /** The single alarm the app wants armed with the system. */

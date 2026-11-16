@@ -20,10 +20,13 @@
     <string name="perm_exact">Schedule exact alarms</string>
     <string name="perm_full_screen">Show the alarm over the lock screen</string>
     <string name="allow">Allow</string>
-    <string name="upcoming_header">Upcoming alarms (next 14 days)</string>
+    <string name="upcoming_header">Alarms</string>
     <string name="no_upcoming">No timed events in this calendar in the next 14 days.</string>
-    <string name="upcoming_line">%1$s — %2$s</string>
-    <string name="upcoming_more">…and %1$d more</string>
+    <string name="today">Today</string>
+    <string name="tomorrow">Tomorrow</string>
+    <string name="every_day">Every day</string>
+    <string name="weekdays">Weekdays</string>
+    <string name="weekends">Weekends</string>
     <string name="test_alarm">Test alarm in 10 seconds</string>
     <string name="test_alarm_label">Test alarm</string>
     <string name="test_alarm_scheduled">Test alarm in 10 seconds. Lock the screen to see the full alarm.</string>
