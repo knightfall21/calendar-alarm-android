@@ -44,15 +44,19 @@ summarised as "Monday", "Weekdays", "Every day" and so on. A one-time event show
 cards for each occurrence in the next 14 days. The cards only display alarms; to change an
 alarm, edit the event in the calendar.
 
-When an alarm fires it plays its sound (the alarm tone or a YouTube Music playlist, see below),
-vibrates, and shows a full-screen alarm over the lock screen with **Snooze** (10 minutes) and
-**Dismiss**. An unanswered alarm stops after 10 minutes and leaves a "Missed alarm" notification.
+When an alarm fires it plays its sound (the alarm tone, which also vibrates, or a YouTube Music
+playlist, see below) and shows a full-screen alarm over the lock screen with **Snooze** (10
+minutes) and **Dismiss**. An unanswered alarm stops after 10 minutes and leaves a "Missed alarm"
+notification.
 
 ## Alarm sound
 
 An alarm plays the phone's alarm tone, or a playlist from YouTube Music. The playlist plays in
 order, not shuffled, and as an alarm: on the alarm volume, and through the phone's speaker even
 with earbuds connected.
+
+The alarm tone vibrates as it rings; a playlist does not. A playlist alarm is therefore silent for
+the few seconds YouTube Music takes to start.
 
 Playlists need YouTube Music patched with Morphe, with two of its patches:
 
@@ -96,8 +100,8 @@ matter. After `Playlist:` write one of:
 The alarm's card shows the playlist as "♪ Morning Mix". Events that start in the same minute ring
 once and play the first playlist any of them names. A snoozed alarm plays the same playlist again.
 
-**When a playlist cannot play, the alarm still rings.** Vibration always starts at once. The alarm
-tone plays instead when:
+**When a playlist cannot play, the alarm still rings.** The alarm tone plays instead, and vibrates,
+when:
 
 - the phone has restarted and has not been unlocked since: YouTube Music cannot run until then,
 - YouTube Music is not installed,
@@ -156,7 +160,8 @@ checked in. Min SDK 26, target/compile SDK 35.
   which also cancels their alarms. If alarms go missing, exempt the app from the maker's battery
   restrictions.
 - Alarm volume and Do Not Disturb are respected: with alarm volume at zero, or with a Do Not
-  Disturb mode that blocks alarms, the alarm only vibrates or stays silent.
+  Disturb mode that blocks alarms, the alarm tone only vibrates or stays silent. A playlist alarm,
+  which does not vibrate, stays silent.
 
 ## Project layout
 

@@ -31,11 +31,12 @@ import com.example.calendaralarm.music.YouTubeMusic
 import java.util.Date
 
 /**
- * The ringing alarm: a foreground service that plays the alarm sound, vibrates, and shows a
- * notification whose full-screen intent opens [AlarmActivity] over the lock screen.
+ * The ringing alarm: a foreground service that plays the alarm sound and shows a notification
+ * whose full-screen intent opens [AlarmActivity] over the lock screen.
  *
  * The sound is a YouTube Music playlist when one applies (see [AlarmSound]) and YouTube Music can
- * play it ([PlaylistAlarmPlayer]); otherwise, or as soon as the playlist fails, the alarm tone.
+ * play it ([PlaylistAlarmPlayer]); otherwise, or as soon as the playlist fails, the alarm tone,
+ * which also vibrates. A playlist does not vibrate.
  */
 class AlarmService : Service() {
 
@@ -113,7 +114,6 @@ class AlarmService : Service() {
             isRinging = true
             ringStartedAt = startedAt
             acquireWakeLock()
-            startVibration()
             startSound(sound)
             handler.postDelayed(timeout, TIMEOUT_MS)
         }
@@ -177,6 +177,9 @@ class AlarmService : Service() {
      * Plays the playlist that applies (the event's, else the default one) when YouTube Music can
      * play it: the phone has been unlocked since it started, which YouTube Music needs, and
      * YouTube Music is installed. Otherwise, or with no playlist, the alarm tone.
+     *
+     * Only the alarm tone vibrates. A playlist alarm does not, so it is silent for the few
+     * seconds YouTube Music takes to start.
      */
     private fun startSound(sound: String?) {
         val target = AlarmSound.target(sound, Prefs(this).defaultPlaylist?.id)
@@ -254,8 +257,12 @@ class AlarmService : Service() {
         }
     }
 
-    /** The phone's alarm tone, looping on the alarm stream. */
+    /**
+     * The phone's alarm tone, looping on the alarm stream, and vibration with it: from the start,
+     * or when it takes over from a playlist that failed. Without a playable tone it only vibrates.
+     */
     private fun startTone() {
+        startVibration()
         if (player != null) return
         // The settings URIs come first: they play the user's chosen alarm tone from the system's
         // ringtone cache, which needs no storage permission.
@@ -284,6 +291,7 @@ class AlarmService : Service() {
     }
 
     private fun startVibration() {
+        if (vibrator != null) return
         val v = getSystemService(Vibrator::class.java) ?: return
         if (!v.hasVibrator()) return
         try {
