@@ -46,14 +46,15 @@ alarm, edit the event in the calendar.
 
 When an alarm fires it plays its sound (the alarm tone, which also vibrates, or a YouTube Music
 playlist, see below) and shows a full-screen alarm over the lock screen with **Snooze** (10
-minutes) and **Dismiss**. An unanswered alarm stops after 10 minutes and leaves a "Missed alarm"
-notification.
+minutes) and **Dismiss**. A playlist plays until you dismiss or snooze the alarm. An unanswered
+alarm tone stops after 10 minutes and leaves a "Missed alarm" notification.
 
 ## Alarm sound
 
 An alarm plays the phone's alarm tone, or a playlist from YouTube Music. The playlist plays in
 order, not shuffled, and as an alarm: on the alarm volume, and through the phone's speaker even
-with earbuds connected.
+with earbuds connected. It plays until you dismiss or snooze the alarm, however long that takes;
+unlike the alarm tone, it does not give up after 10 minutes.
 
 The alarm tone vibrates as it rings; a playlist does not. A playlist alarm is therefore silent for
 the few seconds YouTube Music takes to start.
@@ -109,13 +110,23 @@ when:
 - while the alarm rings, YouTube Music stops, reports an error, stays paused or buffering for 20
   seconds, or its connection drops.
 
+Like any alarm tone, it then stops 10 minutes after it starts if the alarm is not answered.
+
 A playlist name that is not in the library plays the default playlist instead, or the alarm tone
 if no default is chosen.
 
+The playlist stays on the alarm stream for as long as the alarm rings because the app hands
+YouTube Music a token with its request. If the app is closed without stopping the playlist (it
+crashes or is force stopped), YouTube Music notices that the token is gone, and what it starts
+playing after that plays as media again. With a build of the **Alarm app playback** patch from
+before playlists played until the alarm is answered, the playlist moves off the alarm stream after
+15 minutes; patch YouTube Music again to fix that.
+
 As a safety net, if YouTube Music is playing but nothing plays as an alarm (the patch did not take
-effect), the app raises the media volume to the same level as the alarm volume while the alarm
-rings, and puts it back afterwards. Dismissing, snoozing, and the 10-minute timeout all stop
-YouTube Music.
+effect, or stopped taking effect), the app raises the media volume to the same level as the alarm
+volume while the alarm rings, and puts it back afterwards. It checks again every minute while the
+playlist plays. Dismissing or snoozing stops YouTube Music, and so does the alarm tone taking
+over.
 
 ## Setup
 

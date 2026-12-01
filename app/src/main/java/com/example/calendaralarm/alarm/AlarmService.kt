@@ -1,5 +1,6 @@
 package com.example.calendaralarm.alarm
 
+import android.annotation.SuppressLint
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -37,6 +38,9 @@ import java.util.Date
  * The sound is a YouTube Music playlist when one applies (see [AlarmSound]) and YouTube Music can
  * play it ([PlaylistAlarmPlayer]); otherwise, or as soon as the playlist fails, the alarm tone,
  * which also vibrates. A playlist does not vibrate.
+ *
+ * A playlist plays until the alarm is dismissed or snoozed. The alarm tone gives up
+ * [TIMEOUT_MS] after it starts and leaves a "missed alarm" notification.
  */
 class AlarmService : Service() {
 
@@ -115,7 +119,6 @@ class AlarmService : Service() {
             ringStartedAt = startedAt
             acquireWakeLock()
             startSound(sound)
-            handler.postDelayed(timeout, TIMEOUT_MS)
         }
 
         // Arm whatever comes after this alarm.
@@ -164,12 +167,18 @@ class AlarmService : Service() {
             .build()
     }
 
+    /**
+     * Keeps the CPU awake while ringing, so the fallback to the alarm tone and the tone's timeout
+     * happen on time with the screen off. It has no time limit because a playlist plays until the
+     * alarm is answered; [stopRinging] releases it.
+     */
+    @SuppressLint("WakelockTimeout")
     private fun acquireWakeLock() {
         wakeLock = getSystemService(PowerManager::class.java)
             ?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "CalendarAlarm:ringing")
             ?.apply {
                 setReferenceCounted(false)
-                acquire(TIMEOUT_MS + 30_000L)
+                acquire()
             }
     }
 
@@ -222,9 +231,14 @@ class AlarmService : Service() {
      * The safety net for a playlist that plays as media instead of as an alarm: if no player is
      * playing with alarm usage, the media volume is raised to the alarm volume's level, and put
      * back when ringing stops.
+     *
+     * It looks again every [ALARM_STREAM_RECHECK_MS] for as long as the playlist plays, because
+     * alarm playback can end early in YouTube Music: patches from before playlists played until
+     * the alarm was answered end it after 15 minutes.
      */
     private fun makeSurePlaylistIsAudible() {
         if (!isRinging || player != null || mediaVolumeBefore != null) return
+        handler.postDelayed(checkAlarmStream, ALARM_STREAM_RECHECK_MS)
         val audio = getSystemService(AudioManager::class.java) ?: return
         val alarmPlaying = audio.activePlaybackConfigurations.any {
             it.audioAttributes.usage == AudioAttributes.USAGE_ALARM
@@ -260,8 +274,11 @@ class AlarmService : Service() {
     /**
      * The phone's alarm tone, looping on the alarm stream, and vibration with it: from the start,
      * or when it takes over from a playlist that failed. Without a playable tone it only vibrates.
+     * Unanswered, it gives up after [TIMEOUT_MS].
      */
     private fun startTone() {
+        handler.removeCallbacks(timeout)
+        handler.postDelayed(timeout, TIMEOUT_MS)
         startVibration()
         if (player != null) return
         // The settings URIs come first: they play the user's chosen alarm tone from the system's
@@ -386,12 +403,18 @@ class AlarmService : Service() {
         private const val REQUEST_DISMISS = 12
         private const val REQUEST_MISSED = 13
 
-        /** An unanswered alarm gives up after this long and leaves a "missed alarm" notice. */
+        /**
+         * An unanswered alarm tone gives up this long after it starts and leaves a "missed alarm"
+         * notice. A playlist has no limit.
+         */
         private const val TIMEOUT_MS = 10L * 60 * 1000
         private val VIBRATION_PATTERN = longArrayOf(0L, 700L, 700L)
 
         /** How long after YouTube Music reports playing the safety net looks at what plays. */
         private const val ALARM_STREAM_CHECK_DELAY_MS = 2_000L
+
+        /** How often the safety net looks again while the playlist plays. */
+        private const val ALARM_STREAM_RECHECK_MS = 60_000L
 
         @Volatile
         var isRinging = false

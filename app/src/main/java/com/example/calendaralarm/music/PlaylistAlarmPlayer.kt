@@ -4,6 +4,8 @@ import android.content.Context
 import android.media.browse.MediaBrowser
 import android.media.session.MediaController
 import android.media.session.PlaybackState
+import android.os.Binder
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
@@ -15,7 +17,7 @@ import com.example.calendaralarm.alarm.SoundTarget
  * Plays a YouTube Music playlist as the alarm sound. It connects to the media browser service of
  * YouTube Music patched with Morphe, looks the playlist up if the event gave a name, then asks
  * YouTube Music's media session for `morphe:alarm:playlist:<id>`, which the "Alarm app playback"
- * patch plays in order on the alarm stream, and watches the playback state.
+ * patch plays in order on the alarm stream until [stop], and watches the playback state.
  *
  * [Listener.onPlaying] reports that playback has started. [Listener.onFailed] reports, at most
  * once, that it did not start within [START_TIMEOUT_MS], or that it later stopped, failed,
@@ -38,6 +40,7 @@ class PlaylistAlarmPlayer(
 
     private val app = context.applicationContext
     private val handler = Handler(Looper.getMainLooper())
+    private val alarmToken = Binder()
 
     private var state = State.IDLE
     private var target: SoundTarget.Playlist? = null
@@ -141,7 +144,15 @@ class PlaylistAlarmPlayer(
         state = State.STARTING
         session.registerCallback(controllerCallback, handler)
         Log.i(TAG, "Asking $musicPackage to play playlist $id")
-        session.transportControls.playFromMediaId(YouTubeMusic.alarmMediaId(id), null)
+        val controls = session.transportControls
+        // Stopping first makes YouTube Music let go of the audio output of earlier playback that
+        // is only paused. It would otherwise play the alarm through that one, as media: only an
+        // audio output it creates once the alarm has started plays as an alarm.
+        controls.stop()
+        // The token tells YouTube Music that alarm playback lasts while this app lives: until
+        // stop() stops it, or until this app dies without stopping it.
+        val extras = Bundle().apply { putBinder(YouTubeMusic.EXTRA_ALARM_TOKEN, alarmToken) }
+        controls.playFromMediaId(YouTubeMusic.alarmMediaId(id), extras)
     }
 
     private val controllerCallback = object : MediaController.Callback() {

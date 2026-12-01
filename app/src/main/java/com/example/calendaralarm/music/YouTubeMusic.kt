@@ -39,6 +39,12 @@ object YouTubeMusic {
     /** Media ID that starts a playlist, in order, as an alarm: this prefix and the playlist ID. */
     const val ALARM_MEDIA_ID_PREFIX = "morphe:alarm:playlist:"
 
+    /**
+     * Extras key, in the request to play [ALARM_MEDIA_ID_PREFIX], for a binder of this app. Alarm
+     * playback then lasts until this app stops it or dies, instead of 15 minutes at most.
+     */
+    const val EXTRA_ALARM_TOKEN = "app.morphe.music.ALARM_TOKEN"
+
     fun alarmMediaId(playlistId: String): String = ALARM_MEDIA_ID_PREFIX + playlistId
 
     fun serviceComponent(packageName: String): ComponentName =
