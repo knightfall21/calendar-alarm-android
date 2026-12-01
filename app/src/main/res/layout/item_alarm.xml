@@ -82,6 +82,18 @@
             android:textColor="@color/alarm_primary_text"
             android:textSize="16sp" />
 
+        <!-- "♪ Morning Mix": the playlist the event's description names, if any -->
+        <TextView
+            android:id="@+id/alarmCardSound"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textColor="@color/alarm_secondary_text"
+            android:textSize="14sp"
+            android:visibility="gone" />
+
         <!-- Seven day circles, filled on the days a weekly alarm repeats; added in code -->
         <LinearLayout
             android:id="@+id/alarmCardWeek"

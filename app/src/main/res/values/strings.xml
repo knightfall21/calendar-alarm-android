@@ -33,6 +33,25 @@
     <string name="sync_now">Check calendar now</string>
     <string name="untitled_event">(untitled)</string>
 
+    <!-- Alarm sound -->
+    <string name="sound_header">Alarm sound</string>
+    <string name="sound_alarm_tone">Alarm tone</string>
+    <string name="sound_youtube_music">YouTube Music: %1$s</string>
+    <string name="sound_youtube_music_missing">YouTube Music: %1$s. YouTube Music is not installed, so alarms play the alarm tone.</string>
+    <string name="sound_hint">An event can play its own playlist: add a line “Playlist: name or link” to its description.</string>
+    <string name="choose_sound">Choose</string>
+    <string name="loading_playlists">Loading playlists…</string>
+    <string name="choose_sound_title">Alarm sound</string>
+    <string name="use_alarm_tone">Use alarm tone</string>
+    <string name="ytm_not_installed">YouTube Music is not installed. To wake up to a playlist, install YouTube Music patched with Morphe.</string>
+    <string name="ytm_refused">YouTube Music refused the connection. It needs Morphe’s “Android Auto third-party apps” patch.</string>
+    <string name="ytm_no_answer">YouTube Music did not answer. Open it once, check that you are signed in, and try again.</string>
+    <string name="ytm_no_library">YouTube Music did not show its library. Check that you are signed in and that it has Morphe’s Android Auto patches.</string>
+    <string name="ytm_no_playlists">Your YouTube Music library has no playlists.</string>
+    <string name="ytm_no_ids">YouTube Music listed your playlists without their IDs. It needs Morphe’s “Alarm app playback” patch.</string>
+    <string name="card_sound">♪ %1$s</string>
+    <string name="card_sound_description">Playlist: %1$s</string>
+
     <!-- Alarm -->
     <string name="alarm_default_label">Alarm</string>
     <string name="snooze">Snooze 10 min</string>

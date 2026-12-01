@@ -16,7 +16,10 @@ class NextAlarmPickerTest {
         allDay: Boolean = false,
         cancelled: Boolean = false,
         declined: Boolean = false,
-    ) = EventInstance(id, now + minutesFromNow * minute, title, allDay, cancelled, declined)
+        sound: String? = null,
+    ) = EventInstance(
+        id, now + minutesFromNow * minute, title, allDay, cancelled, declined, sound = sound,
+    )
 
     @Test
     fun noEvents_noAlarm() {
@@ -193,6 +196,40 @@ class NextAlarmPickerTest {
         assertEquals("Wake up", NextAlarmPicker.nextPlanned(plan, now)?.label)
         assertEquals("Church", NextAlarmPicker.nextPlanned(plan, now + 10 * minute)?.label)
         assertNull(NextAlarmPicker.nextPlanned(plan, now + 25 * minute))
+    }
+
+    // ---- Playlists -------------------------------------------------------------------------
+
+    @Test
+    fun alarmCarriesItsEventsPlaylist() {
+        val planned = NextAlarmPicker.plannedAlarms(
+            listOf(event(1, 30, "Wake up", sound = "Morning Mix"), event(2, 60, "Gym")), now
+        )
+        assertEquals(listOf("Morning Mix", null), planned.map { it.sound })
+    }
+
+    @Test
+    fun mergedMinutePlaysTheFirstPlaylistNamed() {
+        val alarm = NextAlarmPicker.pick(
+            listOf(
+                event(1, 30, "Wake up"),
+                event(2, 30, "Take pills", sound = "Morning Mix"),
+                event(3, 30, "Stretch", sound = "Chill"),
+                event(4, 31, "Later", sound = "Late"),
+            ),
+            null,
+            now,
+        )
+        assertEquals(
+            PlannedAlarm(now + 30 * minute, "Wake up · Take pills · Stretch", sound = "Morning Mix"),
+            alarm,
+        )
+    }
+
+    @Test
+    fun mergedMinuteWithoutPlaylistsHasNoSound() {
+        val alarm = NextAlarmPicker.pick(listOf(event(1, 30), event(2, 30)), null, now)
+        assertNull(alarm?.sound)
     }
 
     @Test

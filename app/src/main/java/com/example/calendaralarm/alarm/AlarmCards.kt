@@ -14,6 +14,8 @@ data class AlarmCard(
     val time: LocalTime,
     /** Days of the week the alarm repeats on; empty for a one-time alarm. */
     val repeatDays: Set<DayOfWeek>,
+    /** The playlist the event names (its `Playlist:` value), or null. */
+    val sound: String? = null,
 )
 
 /**
@@ -49,7 +51,9 @@ object AlarmCards {
             if (repeatsWeekly(event.rrule)) {
                 repeating.getOrPut(event.eventId to time) { mutableListOf() } += event
             } else {
-                cards += AlarmCard(title(event, untitled), event.beginMillis, time, emptySet())
+                cards += AlarmCard(
+                    title(event, untitled), event.beginMillis, time, emptySet(), event.sound,
+                )
             }
         }
 
@@ -62,6 +66,7 @@ object AlarmCards {
                 repeatDays = occurrences
                     .map { Instant.ofEpochMilli(it.beginMillis).atZone(zone).dayOfWeek }
                     .toSet(),
+                sound = next.sound,
             )
         }
 

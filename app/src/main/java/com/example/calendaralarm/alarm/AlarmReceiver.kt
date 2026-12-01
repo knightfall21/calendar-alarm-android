@@ -19,12 +19,15 @@ class AlarmReceiver : BroadcastReceiver() {
             ?.acquire(HANDOFF_WAKE_MS)
 
         val label = intent.getStringExtra(EXTRA_LABEL).orEmpty()
-        ContextCompat.startForegroundService(context, AlarmService.ringIntent(context, label))
+        val sound = intent.getStringExtra(EXTRA_SOUND)
+        ContextCompat.startForegroundService(context, AlarmService.ringIntent(context, label, sound))
     }
 
     companion object {
         const val ACTION_FIRE = "com.example.calendaralarm.action.FIRE"
         const val EXTRA_LABEL = "label"
+        /** The `Playlist:` value of the alarm's event; absent for the default sound. */
+        const val EXTRA_SOUND = "sound"
         private const val HANDOFF_WAKE_MS = 10_000L
     }
 }

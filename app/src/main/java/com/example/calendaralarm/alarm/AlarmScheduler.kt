@@ -76,13 +76,18 @@ object AlarmScheduler {
         return next
     }
 
-    fun snooze(context: Context, label: String): PlannedAlarm? {
-        Prefs(context).snooze =
-            PlannedAlarm(System.currentTimeMillis() + SNOOZE_MS, label, isSnooze = true)
+    /** Rings again in 10 minutes, with the same label and the same playlist ([sound]). */
+    fun snooze(context: Context, label: String, sound: String?): PlannedAlarm? {
+        Prefs(context).snooze = PlannedAlarm(
+            System.currentTimeMillis() + SNOOZE_MS, label, isSnooze = true, sound = sound,
+        )
         return syncNow(context)
     }
 
-    /** Rings in a few seconds, through the same path a real alarm takes. */
+    /**
+     * Rings in a few seconds, through the same path a real alarm takes. It names no playlist, so
+     * it plays the default one, or the alarm tone if none is chosen.
+     */
     fun scheduleTest(context: Context): PlannedAlarm? {
         Prefs(context).snooze = PlannedAlarm(
             System.currentTimeMillis() + TEST_DELAY_MS,
@@ -130,7 +135,10 @@ object AlarmScheduler {
         val intent = Intent(app, AlarmReceiver::class.java)
             .setAction(AlarmReceiver.ACTION_FIRE)
             .addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
-        if (alarm != null) intent.putExtra(AlarmReceiver.EXTRA_LABEL, alarm.label)
+        if (alarm != null) {
+            intent.putExtra(AlarmReceiver.EXTRA_LABEL, alarm.label)
+                .putExtra(AlarmReceiver.EXTRA_SOUND, alarm.sound)
+        }
         return PendingIntent.getBroadcast(
             app, REQUEST_FIRE, intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,

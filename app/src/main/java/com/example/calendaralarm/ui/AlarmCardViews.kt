@@ -25,8 +25,9 @@ import java.util.EnumSet
 import java.util.Locale
 
 /**
- * Builds the alarm-list card: label, large time, a days line, and seven day circles. Display
- * only: alarms are changed by editing the calendar, so nothing on the card can be tapped.
+ * Builds the alarm-list card: label, large time, a days line, the playlist the event names (if
+ * any), and seven day circles. Display only: alarms are changed by editing the calendar, so
+ * nothing on the card can be tapped.
  */
 object AlarmCardViews {
 
@@ -54,6 +55,14 @@ object AlarmCardViews {
             oneTimeText(context, card.nextMillis)
         } else {
             repeatText(context, card.repeatDays, week, locale)
+        }
+
+        val sound = card.sound
+        if (sound != null) {
+            binding.alarmCardSound.text = context.getString(R.string.card_sound, sound)
+            binding.alarmCardSound.contentDescription =
+                context.getString(R.string.card_sound_description, sound)
+            binding.alarmCardSound.visibility = View.VISIBLE
         }
 
         val size = context.resources.getDimensionPixelSize(R.dimen.day_circle_size)

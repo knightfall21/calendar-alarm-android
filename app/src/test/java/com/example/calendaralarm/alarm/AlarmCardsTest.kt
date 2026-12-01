@@ -32,7 +32,10 @@ class AlarmCardsTest {
         title: String = "Event $id",
         rrule: String? = null,
         allDay: Boolean = false,
-    ) = EventInstance(id, millis(2026, 11, day, hour, minute), title, allDay = allDay, rrule = rrule)
+        sound: String? = null,
+    ) = EventInstance(
+        id, millis(2026, 11, day, hour, minute), title, allDay = allDay, rrule = rrule, sound = sound,
+    )
 
     private val weekly = "FREQ=WEEKLY;BYDAY=MO"
 
@@ -128,6 +131,25 @@ class AlarmCardsTest {
     fun blankTitleUsesUntitledText() {
         val cards = AlarmCards.build(listOf(event(1, 16, 8, title = " ")), now, zone, "(none)")
         assertEquals("(none)", cards[0].label)
+    }
+
+    @Test
+    fun cardsShowTheirEventsPlaylist() {
+        val cards = AlarmCards.build(
+            listOf(
+                event(1, 16, 7, title = "Gym", sound = "Workout"),
+                event(2, 16, 8, title = "Plain"),
+                // Mondays 16 and 23 Nov at 6:00: one card.
+                event(3, 16, 6, rrule = weekly, title = "Weekly", sound = "Morning Mix"),
+                event(3, 23, 6, rrule = weekly, title = "Weekly", sound = "Morning Mix"),
+            ),
+            now,
+            zone,
+        )
+        assertEquals(
+            listOf("Weekly" to "Morning Mix", "Gym" to "Workout", "Plain" to null),
+            cards.map { it.label to it.sound },
+        )
     }
 
     @Test

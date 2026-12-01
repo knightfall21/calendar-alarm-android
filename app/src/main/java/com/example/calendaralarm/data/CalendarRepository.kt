@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.provider.CalendarContract
 import androidx.core.content.ContextCompat
+import com.example.calendaralarm.alarm.AlarmSound
 import com.example.calendaralarm.alarm.EventInstance
 
 data class CalendarInfo(val id: Long, val name: String, val account: String)
@@ -49,8 +50,8 @@ class CalendarRepository(context: Context) {
 
     /**
      * Event occurrences in one calendar that overlap [fromMillis]..[toMillis], recurring events
-     * expanded. Throws if the provider cannot be read, so callers can tell "no events" from
-     * "could not check".
+     * expanded, each with the `Playlist:` value from its description. Throws if the provider
+     * cannot be read, so callers can tell "no events" from "could not check".
      */
     fun instances(calendarId: Long, fromMillis: Long, toMillis: Long): List<EventInstance> {
         val uri = CalendarContract.Instances.CONTENT_URI.buildUpon().also {
@@ -65,6 +66,7 @@ class CalendarRepository(context: Context) {
             CalendarContract.Instances.STATUS,
             CalendarContract.Instances.SELF_ATTENDEE_STATUS,
             CalendarContract.Instances.RRULE,
+            CalendarContract.Instances.DESCRIPTION,
         )
         val cursor = app.contentResolver.query(
             uri,
@@ -85,6 +87,7 @@ class CalendarRepository(context: Context) {
                     cancelled = c.getInt(4) == CalendarContract.Events.STATUS_CANCELED,
                     declined = c.getInt(5) == CalendarContract.Attendees.ATTENDEE_STATUS_DECLINED,
                     rrule = c.getString(6)?.takeIf { it.isNotBlank() },
+                    sound = AlarmSound.playlistValue(c.getString(7)),
                 )
             }
         }

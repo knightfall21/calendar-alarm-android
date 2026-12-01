@@ -9,6 +9,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.media.AudioAttributes
+import android.media.AudioManager
 import android.media.MediaPlayer
 import android.media.RingtoneManager
 import android.os.Build
@@ -21,22 +22,35 @@ import android.os.Vibrator
 import android.text.format.DateFormat
 import android.util.Log
 import androidx.core.app.NotificationCompat
+import androidx.core.os.UserManagerCompat
 import com.example.calendaralarm.MainActivity
 import com.example.calendaralarm.R
+import com.example.calendaralarm.data.Prefs
+import com.example.calendaralarm.music.PlaylistAlarmPlayer
+import com.example.calendaralarm.music.YouTubeMusic
 import java.util.Date
 
 /**
  * The ringing alarm: a foreground service that plays the alarm sound, vibrates, and shows a
  * notification whose full-screen intent opens [AlarmActivity] over the lock screen.
+ *
+ * The sound is a YouTube Music playlist when one applies (see [AlarmSound]) and YouTube Music can
+ * play it ([PlaylistAlarmPlayer]); otherwise, or as soon as the playlist fails, the alarm tone.
  */
 class AlarmService : Service() {
 
     private val handler = Handler(Looper.getMainLooper())
     private val timeout = Runnable { onTimeout() }
+    private val checkAlarmStream = Runnable { makeSurePlaylistIsAudible() }
 
     private val labels = LinkedHashSet<String>()
     private var startedAt = 0L
+    /** The `Playlist:` value of the ringing alarm, kept for a snooze. */
+    private var sound: String? = null
     private var player: MediaPlayer? = null
+    private var playlist: PlaylistAlarmPlayer? = null
+    /** The media volume before the safety net raised it, to put back when ringing stops. */
+    private var mediaVolumeBefore: Int? = null
     private var vibrator: Vibrator? = null
     private var wakeLock: PowerManager.WakeLock? = null
 
@@ -44,13 +58,17 @@ class AlarmService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
-            ACTION_RING -> ring(intent?.getStringExtra(EXTRA_LABEL).orEmpty())
+            ACTION_RING -> ring(
+                intent?.getStringExtra(EXTRA_LABEL).orEmpty(),
+                intent?.getStringExtra(EXTRA_SOUND),
+            )
 
             ACTION_SNOOZE -> {
                 if (isRinging) {
                     val snoozedLabel = currentLabel
+                    val snoozedSound = sound
                     stopRinging()
-                    AlarmScheduler.snooze(this, snoozedLabel)
+                    AlarmScheduler.snooze(this, snoozedLabel, snoozedSound)
                 }
                 stopSelf()
             }
@@ -73,11 +91,16 @@ class AlarmService : Service() {
         super.onDestroy()
     }
 
-    private fun ring(newLabel: String) {
+    private fun ring(newLabel: String, newSound: String?) {
         val alreadyRinging = isRinging
         if (!alreadyRinging) {
             labels.clear()
             startedAt = System.currentTimeMillis()
+            sound = newSound
+        } else if (sound == null) {
+            // The sound already playing goes on, but a snooze plays the first playlist named, as
+            // for events that start in the same minute.
+            sound = newSound
         }
         // If a second alarm fires while the first is still ringing, show both and keep ringing.
         labels += newLabel.ifBlank { getString(R.string.alarm_default_label) }
@@ -90,8 +113,8 @@ class AlarmService : Service() {
             isRinging = true
             ringStartedAt = startedAt
             acquireWakeLock()
-            startSound()
             startVibration()
+            startSound(sound)
             handler.postDelayed(timeout, TIMEOUT_MS)
         }
 
@@ -150,7 +173,90 @@ class AlarmService : Service() {
             }
     }
 
-    private fun startSound() {
+    /**
+     * Plays the playlist that applies (the event's, else the default one) when YouTube Music can
+     * play it: the phone has been unlocked since it started, which YouTube Music needs, and
+     * YouTube Music is installed. Otherwise, or with no playlist, the alarm tone.
+     */
+    private fun startSound(sound: String?) {
+        val target = AlarmSound.target(sound, Prefs(this).defaultPlaylist?.id)
+        val musicPackage = when {
+            target !is SoundTarget.Playlist -> null
+            !UserManagerCompat.isUserUnlocked(this) -> {
+                Log.i(TAG, "Phone not unlocked since restart; YouTube Music cannot play yet")
+                null
+            }
+            else -> YouTubeMusic.installedPackage(this).also {
+                if (it == null) Log.i(TAG, "YouTube Music is not installed")
+            }
+        }
+        if (target is SoundTarget.Playlist && musicPackage != null) {
+            Log.i(TAG, "Playing $target in $musicPackage")
+            playlist = PlaylistAlarmPlayer(this, musicPackage, playlistListener)
+                .also { it.start(target) }
+        } else {
+            startTone()
+        }
+    }
+
+    private val playlistListener = object : PlaylistAlarmPlayer.Listener {
+        override fun onPlaying(playlistId: String) {
+            Log.i(TAG, "YouTube Music is playing $playlistId")
+            // Give its player a moment to show up among the active ones before looking.
+            handler.removeCallbacks(checkAlarmStream)
+            handler.postDelayed(checkAlarmStream, ALARM_STREAM_CHECK_DELAY_MS)
+        }
+
+        override fun onFailed(reason: String) {
+            Log.w(TAG, "The playlist is not playing ($reason); playing the alarm tone")
+            handler.removeCallbacks(checkAlarmStream)
+            restoreMediaVolume()
+            if (isRinging) startTone()
+        }
+    }
+
+    /**
+     * The safety net for a playlist that plays as media instead of as an alarm: if no player is
+     * playing with alarm usage, the media volume is raised to the alarm volume's level, and put
+     * back when ringing stops.
+     */
+    private fun makeSurePlaylistIsAudible() {
+        if (!isRinging || player != null || mediaVolumeBefore != null) return
+        val audio = getSystemService(AudioManager::class.java) ?: return
+        val alarmPlaying = audio.activePlaybackConfigurations.any {
+            it.audioAttributes.usage == AudioAttributes.USAGE_ALARM
+        }
+        if (alarmPlaying) return
+        val current = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
+        val wanted = AlarmSound.mediaVolumeFor(
+            audio.getStreamVolume(AudioManager.STREAM_ALARM),
+            audio.getStreamMaxVolume(AudioManager.STREAM_ALARM),
+            audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC),
+        )
+        Log.w(TAG, "Nothing is playing on the alarm stream; media volume $current, alarm level $wanted")
+        if (wanted <= current) return
+        try {
+            audio.setStreamVolume(AudioManager.STREAM_MUSIC, wanted, 0)
+            mediaVolumeBefore = current
+        } catch (e: SecurityException) {
+            Log.w(TAG, "Could not raise the media volume", e)
+        }
+    }
+
+    private fun restoreMediaVolume() {
+        val before = mediaVolumeBefore ?: return
+        mediaVolumeBefore = null
+        try {
+            getSystemService(AudioManager::class.java)
+                ?.setStreamVolume(AudioManager.STREAM_MUSIC, before, 0)
+        } catch (e: SecurityException) {
+            Log.w(TAG, "Could not put the media volume back", e)
+        }
+    }
+
+    /** The phone's alarm tone, looping on the alarm stream. */
+    private fun startTone() {
+        if (player != null) return
         // The settings URIs come first: they play the user's chosen alarm tone from the system's
         // ringtone cache, which needs no storage permission.
         val candidates = listOfNotNull(
@@ -205,6 +311,11 @@ class AlarmService : Service() {
 
     private fun stopRinging() {
         handler.removeCallbacks(timeout)
+        handler.removeCallbacks(checkAlarmStream)
+
+        playlist?.stop()
+        playlist = null
+        restoreMediaVolume()
 
         player?.let {
             try {
@@ -255,6 +366,7 @@ class AlarmService : Service() {
         const val ACTION_STOPPED = "com.example.calendaralarm.action.STOPPED"
 
         private const val EXTRA_LABEL = "label"
+        private const val EXTRA_SOUND = "sound"
 
         private const val CHANNEL_ALARM = "alarm"
         private const val CHANNEL_MISSED = "missed"
@@ -270,6 +382,9 @@ class AlarmService : Service() {
         private const val TIMEOUT_MS = 10L * 60 * 1000
         private val VIBRATION_PATTERN = longArrayOf(0L, 700L, 700L)
 
+        /** How long after YouTube Music reports playing the safety net looks at what plays. */
+        private const val ALARM_STREAM_CHECK_DELAY_MS = 2_000L
+
         @Volatile
         var isRinging = false
             private set
@@ -283,10 +398,12 @@ class AlarmService : Service() {
         var ringStartedAt = 0L
             private set
 
-        fun ringIntent(context: Context, label: String): Intent =
+        /** [sound] is the `Playlist:` value of the alarm's event, or null for the default. */
+        fun ringIntent(context: Context, label: String, sound: String?): Intent =
             Intent(context, AlarmService::class.java)
                 .setAction(ACTION_RING)
                 .putExtra(EXTRA_LABEL, label)
+                .putExtra(EXTRA_SOUND, sound)
 
         fun snoozeIntent(context: Context): Intent =
             Intent(context, AlarmService::class.java).setAction(ACTION_SNOOZE)

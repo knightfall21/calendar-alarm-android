@@ -72,6 +72,37 @@
             android:layout_marginTop="4dp"
             android:text="@string/choose_calendar" />
 
+        <!-- Alarm sound: the alarm tone or a default YouTube Music playlist -->
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="28dp"
+            android:text="@string/sound_header"
+            android:textAppearance="?attr/textAppearanceOverline" />
+
+        <TextView
+            android:id="@+id/soundName"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="@string/sound_alarm_tone"
+            android:textAppearance="?attr/textAppearanceBody1" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="@string/sound_hint"
+            android:textAppearance="?attr/textAppearanceCaption" />
+
+        <Button
+            android:id="@+id/chooseSound"
+            style="?attr/materialButtonOutlinedStyle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="@string/choose_sound" />
+
         <!-- Permissions: only the rows that still need attention are shown -->
         <TextView
             android:layout_width="match_parent"

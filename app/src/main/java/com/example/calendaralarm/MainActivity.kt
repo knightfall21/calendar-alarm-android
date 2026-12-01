@@ -27,18 +27,26 @@ import com.example.calendaralarm.alarm.AlarmCard
 import com.example.calendaralarm.alarm.AlarmCards
 import com.example.calendaralarm.alarm.AlarmScheduler
 import com.example.calendaralarm.alarm.AlarmService
+import com.example.calendaralarm.alarm.LibraryPlaylist
 import com.example.calendaralarm.alarm.PlannedAlarm
 import com.example.calendaralarm.data.CalendarInfo
 import com.example.calendaralarm.data.CalendarRepository
 import com.example.calendaralarm.data.Prefs
 import com.example.calendaralarm.databinding.ActivityMainBinding
+import com.example.calendaralarm.music.PlaylistBrowser
+import com.example.calendaralarm.music.PlaylistListing
+import com.example.calendaralarm.music.PlaylistProblem
+import com.example.calendaralarm.music.YouTubeMusic
 import com.example.calendaralarm.ui.AlarmCardViews
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import java.time.ZoneId
 import java.util.Date
 import java.util.concurrent.Executors
 
-/** Setup and status: permissions, which calendar drives the alarms, and what is armed next. */
+/**
+ * Setup and status: permissions, which calendar drives the alarms, the alarm sound, and what is
+ * armed next.
+ */
 class MainActivity : AppCompatActivity() {
 
     private data class State(
@@ -46,6 +54,7 @@ class MainActivity : AppCompatActivity() {
         val alarms: List<AlarmCard>,
         val calendarMissing: Boolean,
         val lastSyncAt: Long,
+        val youTubeMusicInstalled: Boolean,
     )
 
     private lateinit var binding: ActivityMainBinding
@@ -57,6 +66,10 @@ class MainActivity : AppCompatActivity() {
     private val refreshRunnable = Runnable { refresh() }
     private var observing = false
     private var redirectedForRing = 0L
+    private var youTubeMusicInstalled = false
+
+    /** Set while YouTube Music's playlists are loading for the picker. */
+    private var playlistLoad: PlaylistBrowser? = null
 
     /** Keeps the screen current while it is open; background syncs do not depend on this. */
     private val calendarObserver = object : ContentObserver(handler) {
@@ -95,6 +108,7 @@ class MainActivity : AppCompatActivity() {
         repo = CalendarRepository(this)
 
         binding.chooseCalendar.setOnClickListener { chooseCalendar() }
+        binding.chooseSound.setOnClickListener { chooseSound() }
         binding.fixCalendar.setOnClickListener {
             requestCalendar.launch(Manifest.permission.READ_CALENDAR)
         }
@@ -131,6 +145,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        playlistLoad?.cancel()
+        playlistLoad = null
         io.shutdown()
         super.onDestroy()
     }
@@ -180,7 +196,8 @@ class MainActivity : AppCompatActivity() {
                 Log.w(TAG, "Could not read the calendar", e)
             }
         }
-        return State(next, alarms, calendarMissing, prefs.lastSyncAt)
+        val youTubeMusic = YouTubeMusic.installedPackage(this) != null
+        return State(next, alarms, calendarMissing, prefs.lastSyncAt, youTubeMusic)
     }
 
     private fun render(state: State) {
@@ -206,6 +223,9 @@ class MainActivity : AppCompatActivity() {
             else -> calendarName
         }
 
+        youTubeMusicInstalled = state.youTubeMusicInstalled
+        renderSound()
+
         val calendarOk = repo.hasPermission()
         val notificationsOk = NotificationManagerCompat.from(this).areNotificationsEnabled()
         val exactOk = AlarmScheduler.canScheduleExact(this)
@@ -221,6 +241,15 @@ class MainActivity : AppCompatActivity() {
         binding.alarmList.removeAllViews()
         for (card in state.alarms) {
             binding.alarmList.addView(AlarmCardViews.create(layoutInflater, binding.alarmList, card))
+        }
+    }
+
+    private fun renderSound() {
+        val playlist = prefs.defaultPlaylist
+        binding.soundName.text = when {
+            playlist == null -> getString(R.string.sound_alarm_tone)
+            youTubeMusicInstalled -> getString(R.string.sound_youtube_music, playlist.title)
+            else -> getString(R.string.sound_youtube_music_missing, playlist.title)
         }
     }
 
@@ -274,6 +303,67 @@ class MainActivity : AppCompatActivity() {
             }
             .setNegativeButton(android.R.string.cancel, null)
             .show()
+    }
+
+    /** Lists YouTube Music's playlists (off the UI thread), then offers them with the alarm tone. */
+    private fun chooseSound() {
+        if (playlistLoad != null) return
+        binding.chooseSound.isEnabled = false
+        binding.chooseSound.setText(R.string.loading_playlists)
+        playlistLoad = PlaylistBrowser.load(this) { listing ->
+            playlistLoad = null
+            binding.chooseSound.isEnabled = true
+            binding.chooseSound.setText(R.string.choose_sound)
+            if (isFinishing || isDestroyed) return@load
+            when (listing) {
+                is PlaylistListing.Found -> showSoundDialog(listing.playlists)
+                is PlaylistListing.Failed -> showSoundProblem(listing.problem)
+            }
+        }
+    }
+
+    private fun showSoundDialog(playlists: List<LibraryPlaylist>) {
+        val names = (listOf(getString(R.string.sound_alarm_tone)) + playlists.map { it.title })
+            .toTypedArray()
+        val current = prefs.defaultPlaylist
+        val checked = if (current == null) 0 else {
+            // -1 (nothing checked) if the chosen playlist is no longer in the library.
+            playlists.indexOfFirst { it.id == current.id }.let { if (it < 0) -1 else it + 1 }
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.choose_sound_title)
+            .setSingleChoiceItems(names, checked) { dialog, which ->
+                saveDefaultPlaylist(if (which == 0) null else playlists[which - 1])
+                dialog.dismiss()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    /** Explains why there is nothing to choose from; still offers to go back to the alarm tone. */
+    private fun showSoundProblem(problem: PlaylistProblem) {
+        val message = when (problem) {
+            PlaylistProblem.NOT_INSTALLED -> R.string.ytm_not_installed
+            PlaylistProblem.REFUSED -> R.string.ytm_refused
+            PlaylistProblem.NO_ANSWER -> R.string.ytm_no_answer
+            PlaylistProblem.NO_LIBRARY -> R.string.ytm_no_library
+            PlaylistProblem.NO_PLAYLISTS -> R.string.ytm_no_playlists
+            PlaylistProblem.NO_IDS -> R.string.ytm_no_ids
+        }
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.choose_sound_title)
+            .setMessage(message)
+            .setPositiveButton(android.R.string.ok, null)
+        if (prefs.defaultPlaylist != null) {
+            dialog.setNeutralButton(R.string.use_alarm_tone) { _, _ -> saveDefaultPlaylist(null) }
+        }
+        dialog.show()
+    }
+
+    private fun saveDefaultPlaylist(playlist: LibraryPlaylist?) {
+        prefs.defaultPlaylist = playlist
+        if (playlist != null) youTubeMusicInstalled = true // it was just listed
+        renderSound()
     }
 
     private fun scheduleTestAlarm() {

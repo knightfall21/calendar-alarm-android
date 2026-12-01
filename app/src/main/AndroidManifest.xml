@@ -23,6 +23,13 @@
          Also needed for the persisted periodic job. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
+    <!-- YouTube Music, whose playlists can be the alarm sound: Morphe's patched app, and the
+         original package name that root installs keep. -->
+    <queries>
+        <package android:name="app.morphe.android.apps.youtube.music" />
+        <package android:name="com.google.android.apps.youtube.music" />
+    </queries>
+
     <application
         android:name=".CalendarAlarmApp"
         android:allowBackup="false"

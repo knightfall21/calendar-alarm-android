@@ -10,6 +10,8 @@ data class EventInstance(
     val declined: Boolean = false,
     /** The event's recurrence rule (RFC 5545 RRULE), or null for a one-time event. */
     val rrule: String? = null,
+    /** The value of the `Playlist:` line in the event's description (see [AlarmSound]), or null. */
+    val sound: String? = null,
 )
 
 /** The single alarm the app wants armed with the system. */
@@ -17,6 +19,8 @@ data class PlannedAlarm(
     val triggerAtMillis: Long,
     val label: String,
     val isSnooze: Boolean = false,
+    /** The `Playlist:` value the alarm's event names, or null to play the default sound. */
+    val sound: String? = null,
 )
 
 /**
@@ -37,7 +41,8 @@ object NextAlarmPicker {
 
     /**
      * Every upcoming alarm in the order it will ring, at most [limit] of them. Events starting
-     * in the same minute are merged into one alarm that lists each title once.
+     * in the same minute are merged into one alarm that lists each title once and plays the
+     * first playlist any of them names.
      */
     fun plannedAlarms(
         instances: List<EventInstance>,
@@ -51,7 +56,11 @@ object NextAlarmPicker {
             .take(limit)
             .map { sameMinute ->
                 val titles = sameMinute.map { it.title.trim().ifEmpty { untitled } }.distinct()
-                PlannedAlarm(sameMinute.first().beginMillis, titles.joinToString(LABEL_SEPARATOR))
+                PlannedAlarm(
+                    triggerAtMillis = sameMinute.first().beginMillis,
+                    label = titles.joinToString(LABEL_SEPARATOR),
+                    sound = sameMinute.firstNotNullOfOrNull { it.sound },
+                )
             }
 
     /** The earliest eligible event; events starting in the same minute are merged into one alarm. */

@@ -44,9 +44,66 @@ summarised as "Monday", "Weekdays", "Every day" and so on. A one-time event show
 cards for each occurrence in the next 14 days. The cards only display alarms; to change an
 alarm, edit the event in the calendar.
 
-When an alarm fires it plays your default alarm sound on the alarm volume, vibrates, and shows a
-full-screen alarm over the lock screen with **Snooze** (10 minutes) and **Dismiss**. An
-unanswered alarm stops after 10 minutes and leaves a "Missed alarm" notification.
+When an alarm fires it plays its sound (the alarm tone or a YouTube Music playlist, see below),
+vibrates, and shows a full-screen alarm over the lock screen with **Snooze** (10 minutes) and
+**Dismiss**. An unanswered alarm stops after 10 minutes and leaves a "Missed alarm" notification.
+
+## Alarm sound
+
+An alarm plays the phone's alarm tone, or a playlist from YouTube Music. The playlist plays in
+order, not shuffled, and as an alarm: on the alarm volume, and through the phone's speaker even
+with earbuds connected.
+
+Playlists need YouTube Music patched with Morphe, with two of its patches:
+
+- **Android Auto third-party apps**, which lets other apps browse YouTube Music's library, and
+- **Alarm app playback**, which tells the app each playlist's ID and plays a playlist as an alarm.
+
+The app looks for Morphe's package, `app.morphe.android.apps.youtube.music`, first, then the
+original `com.google.android.apps.youtube.music`, which root installs keep. It talks to YouTube
+Music the way Android Auto does, through its media browser service, so it needs no sign-in or
+permission of its own.
+
+**The default playlist.** Under **Alarm sound** on the main screen, tap **Choose** and pick a
+playlist from your YouTube Music library, or **Alarm tone**. Alarms play it unless their event
+names another playlist. **Test alarm in 10 seconds** plays it too.
+
+**A playlist for one event.** Add a line like this to the event's description:
+
+```
+Playlist: Morning Mix
+```
+
+The first line that starts with `Playlist:` counts, in any capitalisation. Formatting that Google
+Calendar adds when the description is written on the web (bold, links, bullet lists) does not
+matter. After `Playlist:` write one of:
+
+- the playlist's **name**, as it appears in your YouTube Music library; capitalisation does not
+  matter,
+- a **link** to it from YouTube Music or YouTube, such as
+  `https://music.youtube.com/playlist?list=PL…`, whose `list=` part is what counts, or
+- its **ID**: `PL…`, `OLAK5uy_…` (an album), `RDCLAK…`, or `LM` for Liked music. A leading `VL`,
+  as in YouTube Music's browse IDs, is ignored. For any other kind of ID, use a link.
+
+The alarm's card shows the playlist as "♪ Morning Mix". Events that start in the same minute ring
+once and play the first playlist any of them names. A snoozed alarm plays the same playlist again.
+
+**When a playlist cannot play, the alarm still rings.** Vibration always starts at once. The alarm
+tone plays instead when:
+
+- the phone has restarted and has not been unlocked since: YouTube Music cannot run until then,
+- YouTube Music is not installed,
+- YouTube Music is not playing within about 20 seconds of the alarm going off,
+- while the alarm rings, YouTube Music stops, reports an error, stays paused or buffering for 20
+  seconds, or its connection drops.
+
+A playlist name that is not in the library plays the default playlist instead, or the alarm tone
+if no default is chosen.
+
+As a safety net, if YouTube Music is playing but nothing plays as an alarm (the patch did not take
+effect), the app raises the media volume to the same level as the alarm volume while the alarm
+rings, and puts it back afterwards. Dismissing, snoozing, and the 10-minute timeout all stop
+YouTube Music.
 
 ## Setup
 
@@ -54,7 +111,8 @@ unanswered alarm stops after 10 minutes and leaves a "Missed alarm" notification
    it is set to sync on the phone (Google Calendar app > Settings > the calendar > Sync).
 2. Install the app, open it, and tap **Allow** on each row under Permissions.
 3. Tap **Choose calendar** and pick the alarms calendar.
-4. Tap **Test alarm in 10 seconds** and lock the screen to check sound and the alarm screen.
+4. Optionally, under **Alarm sound**, tap **Choose** and pick a YouTube Music playlist.
+5. Tap **Test alarm in 10 seconds** and lock the screen to check sound and the alarm screen.
 
 ## Building
 
@@ -78,9 +136,13 @@ checked in. Min SDK 26, target/compile SDK 35.
   saver restricting sync.
 - Between a restart and the first unlock, alarms come from the plan saved at the last sync.
   Calendar changes that had not reached the app by then take effect after the unlock.
-- To make that possible, the times and titles of the upcoming alarms are kept in Android's
-  device-protected storage, which is readable before the screen lock is entered, as the stock
-  Clock's alarms are. Nothing else from the calendar is stored.
+- To make that possible, the times, titles and `Playlist:` lines of the upcoming alarms are kept
+  in Android's device-protected storage, which is readable before the screen lock is entered, as
+  the stock Clock's alarms are, and so is the default playlist's name. Nothing else from the
+  calendar is stored.
+- A playlist alarm depends on YouTube Music fetching the playlist. With no connection, or if
+  YouTube Music is signed out or updated in a way the patches no longer fit, the alarm tone rings
+  instead, up to about 20 seconds late.
 - An event that starts while the phone is switched off is skipped, not rung late.
 - Some phone makers (Xiaomi, Huawei, some Samsung settings) force-stop apps in the background,
   which also cancels their alarms. If alarms go missing, exempt the app from the maker's battery
@@ -92,21 +154,26 @@ checked in. Min SDK 26, target/compile SDK 35.
 
 ```
 app/src/main/java/com/example/calendaralarm/
-  MainActivity.kt                  Permissions, calendar picker, next alarm, alarm cards
+  MainActivity.kt                  Permissions, calendar and sound pickers, next alarm, cards
   CalendarAlarmApp.kt              Notification channels, background job registration
   data/CalendarRepository.kt       Reads calendars and event occurrences
-  data/Prefs.kt                    Chosen calendar, armed alarm, saved plan, pending snooze
+  data/Prefs.kt                    Chosen calendar, armed alarm, saved plan, snooze, playlist
   alarm/NextAlarmPicker.kt         The rules: events + snooze -> next alarm (unit-tested)
   alarm/PlannedAlarmCodec.kt       Text form of the saved plan (unit-tested)
+  alarm/AlarmSound.kt              Playlist: lines -> playlist or alarm tone (unit-tested)
   alarm/AlarmCards.kt              Groups events into list cards; weekly repeats once (unit-tested)
-  ui/AlarmCardViews.kt             Draws a card: label, time, days line, day circles
+  ui/AlarmCardViews.kt             Draws a card: label, time, days line, playlist, day circles
   alarm/AlarmScheduler.kt          syncNow(): read, pick, arm with setAlarmClock()
   alarm/AlarmReceiver.kt           Alarm fires -> start AlarmService
   alarm/AlarmService.kt            Sound, vibration, notification, snooze/dismiss, timeout
   alarm/AlarmActivity.kt           Lock-screen alarm UI
+  music/YouTubeMusic.kt            YouTube Music's packages, service, browse and media IDs
+  music/PlaylistBrowser.kt         Lists the library's playlists through its media browser
+  music/PlaylistAlarmPlayer.kt     Plays a playlist as the alarm; reports when to fall back
   sync/CalendarSyncJobService.kt   Calendar-change and periodic background sync
   sync/SystemEventReceiver.kt      Re-arm after restart, update, clock or time-zone change
 app/src/test/.../NextAlarmPickerTest.kt
 app/src/test/.../PlannedAlarmCodecTest.kt
+app/src/test/.../AlarmSoundTest.kt
 app/src/test/.../AlarmCardsTest.kt
 ```
