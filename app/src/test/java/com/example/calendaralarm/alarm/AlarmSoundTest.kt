@@ -221,6 +221,71 @@ class AlarmSoundTest {
         assertNull(AlarmSound.parse("   "))
     }
 
+    // ---- A pasted link ("Use a link…" in the picker) ---------------------------------------
+
+    @Test
+    fun pastedPlaylistLinksGiveTheirId() {
+        assertEquals(pl, AlarmSound.playlistIdFromLink("https://www.youtube.com/playlist?list=$pl"))
+        assertEquals(
+            pl,
+            AlarmSound.playlistIdFromLink("https://youtube.com/playlist?list=$pl&si=Ab12Cd34Ef"),
+        )
+        assertEquals(pl, AlarmSound.playlistIdFromLink("https://music.youtube.com/playlist?list=$pl"))
+        assertEquals(
+            pl,
+            AlarmSound.playlistIdFromLink(
+                "https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=$pl&index=4"
+            ),
+        )
+        assertEquals(pl, AlarmSound.playlistIdFromLink("https://youtu.be/dQw4w9WgXcQ?list=$pl"))
+        assertEquals(pl, AlarmSound.playlistIdFromLink("https://m.youtube.com/playlist?list=$pl"))
+        assertEquals(pl, AlarmSound.playlistIdFromLink("youtube.com/playlist?list=$pl"))
+        assertEquals(pl, AlarmSound.playlistIdFromLink("https://music.youtube.com/browse/VL$pl"))
+    }
+
+    @Test
+    fun pastedBareIdsAreAcceptedWithoutVl() {
+        assertEquals(pl, AlarmSound.playlistIdFromLink("  $pl \n"))
+        assertEquals(pl, AlarmSound.playlistIdFromLink("VL$pl"))
+        assertEquals("LM", AlarmSound.playlistIdFromLink("LM"))
+        assertEquals(album, AlarmSound.playlistIdFromLink(album))
+        assertEquals(curated, AlarmSound.playlistIdFromLink(curated))
+    }
+
+    @Test
+    fun linkInsideSharedTextIsFound() {
+        assertEquals(
+            pl,
+            AlarmSound.playlistIdFromLink(
+                "Wake-up songs (https://music.youtube.com/playlist?list=$pl)"
+            ),
+        )
+        assertEquals(
+            pl,
+            AlarmSound.playlistIdFromLink("Listen: \"https://youtube.com/playlist?list=$pl&si=x\"."),
+        )
+        assertEquals(
+            pl,
+            AlarmSound.playlistIdFromLink(
+                "https://youtu.be/dQw4w9WgXcQ\nhttps://youtube.com/playlist?list=$pl"
+            ),
+        )
+    }
+
+    @Test
+    fun pastedTextWithoutAPlaylistIsRejected() {
+        assertNull(AlarmSound.playlistIdFromLink(null))
+        assertNull(AlarmSound.playlistIdFromLink(""))
+        assertNull(AlarmSound.playlistIdFromLink("   "))
+        assertNull(AlarmSound.playlistIdFromLink("Morning Mix"))
+        assertNull(AlarmSound.playlistIdFromLink("PLAYLIST"))
+        assertNull(AlarmSound.playlistIdFromLink("https://www.youtube.com/watch?v=dQw4w9WgXcQ"))
+        assertNull(AlarmSound.playlistIdFromLink("https://youtu.be/dQw4w9WgXcQ"))
+        assertNull(AlarmSound.playlistIdFromLink("https://www.youtube.com/@SomeChannel"))
+        assertNull(AlarmSound.playlistIdFromLink("https://example.com/playlist?list=$pl"))
+        assertNull(AlarmSound.playlistIdFromLink("https://music.youtube.com/playlist?list="))
+    }
+
     // ---- Event playlist, else default playlist, else alarm tone ----------------------------
 
     @Test

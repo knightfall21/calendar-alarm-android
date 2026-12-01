@@ -3,6 +3,7 @@ package com.example.calendaralarm
 import android.Manifest
 import android.app.NotificationManager
 import android.content.ActivityNotFoundException
+import android.content.DialogInterface
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.database.ContentObserver
@@ -16,23 +17,29 @@ import android.provider.Settings
 import android.text.format.DateFormat
 import android.text.format.DateUtils
 import android.util.Log
+import android.view.KeyEvent
 import android.view.View
+import android.view.WindowManager
+import android.view.inputmethod.EditorInfo
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import androidx.core.widget.doAfterTextChanged
 import com.example.calendaralarm.alarm.AlarmActivity
 import com.example.calendaralarm.alarm.AlarmCard
 import com.example.calendaralarm.alarm.AlarmCards
 import com.example.calendaralarm.alarm.AlarmScheduler
 import com.example.calendaralarm.alarm.AlarmService
+import com.example.calendaralarm.alarm.AlarmSound
 import com.example.calendaralarm.alarm.LibraryPlaylist
 import com.example.calendaralarm.alarm.PlannedAlarm
 import com.example.calendaralarm.data.CalendarInfo
 import com.example.calendaralarm.data.CalendarRepository
 import com.example.calendaralarm.data.Prefs
 import com.example.calendaralarm.databinding.ActivityMainBinding
+import com.example.calendaralarm.databinding.DialogPlaylistLinkBinding
 import com.example.calendaralarm.music.PlaylistBrowser
 import com.example.calendaralarm.music.PlaylistListing
 import com.example.calendaralarm.music.PlaylistProblem
@@ -322,12 +329,17 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    /**
+     * The alarm tone and the library's playlists, plus "Use a link…" for a playlist that is not
+     * in the library. That is a button rather than a list entry: the list opens scrolled to the
+     * chosen playlist, which would hide an entry at the top.
+     */
     private fun showSoundDialog(playlists: List<LibraryPlaylist>) {
         val names = (listOf(getString(R.string.sound_alarm_tone)) + playlists.map { it.title })
             .toTypedArray()
         val current = prefs.defaultPlaylist
         val checked = if (current == null) 0 else {
-            // -1 (nothing checked) if the chosen playlist is no longer in the library.
+            // -1 (nothing checked) for a playlist chosen by link or no longer in the library.
             playlists.indexOfFirst { it.id == current.id }.let { if (it < 0) -1 else it + 1 }
         }
         MaterialAlertDialogBuilder(this)
@@ -336,11 +348,15 @@ class MainActivity : AppCompatActivity() {
                 saveDefaultPlaylist(if (which == 0) null else playlists[which - 1])
                 dialog.dismiss()
             }
+            .setNeutralButton(R.string.use_link) { _, _ -> showLinkDialog(playlists) }
             .setNegativeButton(android.R.string.cancel, null)
             .show()
     }
 
-    /** Explains why there is nothing to choose from; still offers to go back to the alarm tone. */
+    /**
+     * Explains why there is nothing to choose from. Unless YouTube Music is missing, a playlist
+     * can still be given by link; and a chosen playlist can be swapped back for the alarm tone.
+     */
     private fun showSoundProblem(problem: PlaylistProblem) {
         val message = when (problem) {
             PlaylistProblem.NOT_INSTALLED -> R.string.ytm_not_installed
@@ -353,16 +369,72 @@ class MainActivity : AppCompatActivity() {
         val dialog = MaterialAlertDialogBuilder(this)
             .setTitle(R.string.choose_sound_title)
             .setMessage(message)
-            .setPositiveButton(android.R.string.ok, null)
+        if (problem == PlaylistProblem.NOT_INSTALLED) {
+            dialog.setPositiveButton(android.R.string.ok, null)
+        } else {
+            dialog.setPositiveButton(R.string.use_link) { _, _ -> showLinkDialog(emptyList()) }
+                .setNegativeButton(android.R.string.cancel, null)
+        }
         if (prefs.defaultPlaylist != null) {
             dialog.setNeutralButton(R.string.use_alarm_tone) { _, _ -> saveDefaultPlaylist(null) }
         }
         dialog.show()
     }
 
+    /**
+     * Asks for a playlist link or ID and makes it the default playlist. It is titled as in the
+     * library if it is among the playlists just [listed], else with a generic label.
+     */
+    private fun showLinkDialog(listed: List<LibraryPlaylist>) {
+        val field = DialogPlaylistLinkBinding.inflate(layoutInflater)
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.link_title)
+            .setMessage(R.string.link_message)
+            .setView(field.root)
+            // Replaced once shown, so that a link without a playlist keeps the dialog open.
+            .setPositiveButton(android.R.string.ok, null)
+            .setNegativeButton(android.R.string.cancel, null)
+            .create()
+
+        fun accept() {
+            val id = AlarmSound.playlistIdFromLink(field.linkInput.text?.toString())
+            if (id == null) {
+                field.linkLayout.error = getString(R.string.link_no_playlist)
+                return
+            }
+            val title = listed.firstOrNull { it.id == id }?.title
+                ?: getString(R.string.playlist_from_link)
+            saveDefaultPlaylist(LibraryPlaylist(id, title))
+            dialog.dismiss()
+        }
+
+        dialog.setOnShowListener {
+            dialog.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener { accept() }
+        }
+        field.linkInput.setOnEditorActionListener { _, actionId, event ->
+            when {
+                actionId == EditorInfo.IME_ACTION_DONE -> {
+                    accept()
+                    true
+                }
+                // A hardware Enter: accept on the press, and keep the release from moving focus.
+                event?.keyCode == KeyEvent.KEYCODE_ENTER -> {
+                    if (event.action == KeyEvent.ACTION_DOWN) accept()
+                    true
+                }
+                else -> false
+            }
+        }
+        field.linkInput.doAfterTextChanged { field.linkLayout.error = null }
+        dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
+        dialog.show()
+        field.linkInput.requestFocus()
+    }
+
     private fun saveDefaultPlaylist(playlist: LibraryPlaylist?) {
         prefs.defaultPlaylist = playlist
-        if (playlist != null) youTubeMusicInstalled = true // it was just listed
+        // Playlists are only offered once YouTube Music has been found.
+        if (playlist != null) youTubeMusicInstalled = true
         renderSound()
     }
 

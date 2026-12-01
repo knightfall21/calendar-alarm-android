@@ -74,6 +74,21 @@ object AlarmSound {
     }
 
     /**
+     * The playlist ID in text pasted as a playlist link: a YouTube or YouTube Music link with a
+     * `list=` playlist, found anywhere in the text so a whole shared message works too, or the
+     * text itself as a bare playlist ID (`PL…`, `OLAK5uy_…`, `RDCLAK…` or `LM`, any leading `VL`
+     * removed). Null if there is no playlist in it.
+     */
+    fun playlistIdFromLink(text: String?): String? {
+        val trimmed = text?.trim().orEmpty()
+        if (trimmed.isEmpty()) return null
+        bareId(trimmed)?.let { return it }
+        return trimmed.split(WHITESPACE).firstNotNullOfOrNull { word ->
+            linkPlaylistId(word.trim(*AROUND_A_LINK))
+        }
+    }
+
+    /**
      * What to play: the playlist the event names ([sound], its `Playlist:` value), else the
      * app's default playlist, else the alarm tone.
      */
@@ -125,6 +140,9 @@ object AlarmSound {
     private val LIST_PARAM = Regex("""[?&#]list=([A-Za-z0-9_-]+)""")
     /** A playlist page shown by its browse ID: music.youtube.com/browse/VL<playlist ID>. */
     private val BROWSE_PATH = Regex("""/browse/VL([A-Za-z0-9_-]+)""")
+    /** Brackets, quotes and punctuation that can surround a link in a sentence. */
+    private val AROUND_A_LINK =
+        charArrayOf('(', ')', '[', ']', '<', '>', '"', '\'', '“', '”', '‘', '’', ',', ';', '!')
 
     /** The playlist ID in a YouTube or YouTube Music link, or null if it is not one. */
     private fun linkPlaylistId(link: String): String? {

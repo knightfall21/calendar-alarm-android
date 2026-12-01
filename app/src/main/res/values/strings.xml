@@ -43,6 +43,12 @@
     <string name="loading_playlists">Loading playlists…</string>
     <string name="choose_sound_title">Alarm sound</string>
     <string name="use_alarm_tone">Use alarm tone</string>
+    <string name="use_link">Use a link…</string>
+    <string name="link_title">Playlist link</string>
+    <string name="link_message">Paste the link of a YouTube or YouTube Music playlist, or its ID. It does not have to be in your YouTube Music library.</string>
+    <string name="link_hint">Playlist link or ID</string>
+    <string name="link_no_playlist">There is no playlist in that. Paste a playlist’s link (it has “list=” in it) or its ID.</string>
+    <string name="playlist_from_link">Playlist from link</string>
     <string name="ytm_not_installed">YouTube Music is not installed. To wake up to a playlist, install YouTube Music patched with Morphe.</string>
     <string name="ytm_refused">YouTube Music refused the connection. It needs Morphe’s “Android Auto third-party apps” patch.</string>
     <string name="ytm_no_answer">YouTube Music did not answer. Open it once, check that you are signed in, and try again.</string>

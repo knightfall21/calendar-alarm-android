@@ -117,7 +117,10 @@ class PlaylistBrowser private constructor(
         // Lets the disconnect, already queued, run first.
         thread.quitSafely()
         if (result != null) {
-            Log.i(TAG, "Playlists: $result")
+            when (result) {
+                is PlaylistListing.Found -> Log.i(TAG, "Found ${result.playlists.size} playlists")
+                is PlaylistListing.Failed -> Log.i(TAG, "No playlists: ${result.problem}")
+            }
             main.post { if (!cancelled) onResult(result) }
         }
     }

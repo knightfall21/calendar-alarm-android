@@ -68,6 +68,14 @@ permission of its own.
 playlist from your YouTube Music library, or **Alarm tone**. Alarms play it unless their event
 names another playlist. **Test alarm in 10 seconds** plays it too.
 
+A playlist that is not in your YouTube Music library, such as one made on YouTube under another
+account, can be the default too: tap **Use a link…** and paste its link. These links work:
+`youtube.com/playlist?list=…`, `music.youtube.com/playlist?list=…`, a video link with
+`&list=…` in it, and a `youtu.be` link with `?list=…`. A playlist ID on its own works too. If
+the library cannot be listed (for example, YouTube Music does not answer), the message about it
+offers **Use a link…** as well. A playlist chosen this way shows as "Playlist from link", or
+under its library name if it is in the library after all.
+
 **A playlist for one event.** Add a line like this to the event's description:
 
 ```
